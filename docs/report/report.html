@@ -3,6 +3,7 @@
 <p class="author">Basmalah Tareq Qaseem &nbsp;·&nbsp; Student ID 2620260861</p>
 <p class="affil">M.Sc. Cyber-Physical Systems, Al-Aqsa University, Gaza<br>
 Advanced Cloud Computing and Distributed Systems, Dr. Mohammed Abdullatif Radi<br>Assignment 2.1, December 2026</p>
+<p class="affil">Source code: <a href="https://github.com/basmalah-Tarq/Tatreez">https://github.com/basmalah-Tarq/Tatreez</a></p>
 </header>
 
 <div class="abstract">
@@ -101,13 +102,22 @@ Advanced Cloud Computing and Distributed Systems, Dr. Mohammed Abdullatif Radi<b
 <h3>5.4 How we measured</h3>
 <ol class="tight">
 <li><b>Warm-up.</b> Before measuring, the program reads all 10 files once without measuring the time. After this, the files are in the memory (the operating-system file cache), and Java has prepared its code [11]. Without this step, the first experiment would be slower than the others for an unfair reason.</li>
-<li><b>Timing.</b> We measure the time with <code>System.nanoTime()</code>: Execution time = End time − Start time. The time includes creating, starting and joining the threads, because this is part of the cost of using threads.</li>
+<li><b>Timing.</b> For every run, the program records the <b>Start Time</b> just before the work begins and the <b>End Time</b> just after the last thread finishes, using <code>System.nanoTime()</code>. Then: Execution Time = End Time − Start Time. The time includes creating, starting and joining the threads, because this is part of the cost of using threads.</li>
 <li><b>Repetition.</b> We ran every test <b>10 times</b>. Before each run, the program cleans the memory (garbage collection) and waits 150&nbsp;ms, so one run does not affect the next one. The result we report is the <b>average of the 10 runs</b>. We also report the standard deviation, the minimum, the maximum, the median and the 95% confidence interval.</li>
 <li><b>Checking.</b> After every run, the program checks that the number of lines, words, characters and bytes is correct. All 240 runs were correct. So the speedup does not come from skipped or lost work.</li>
 <li><b>Order.</b> The parts ran in the order A, B, C, D. The 10 runs of each test ran one after another.</li>
 </ol>
 
-<h3>5.5 Experimental setup</h3>
+<h3>5.5 Race conditions and synchronization</h3>
+<p>A race condition happens when two threads change the same data at the same time and the result depends on which thread is faster. For example, if all threads added their counts to one shared total, some additions could be lost. We designed the program so that this cannot happen:</p>
+<ul class="tight">
+<li><b>No shared counters.</b> Each thread counts its own file or block in its own local variables and returns its own result. In Part&nbsp;B, each thread writes only to its own place in a result array.</li>
+<li><b>Waiting with join.</b> The main thread calls <code>join()</code> on every worker thread, so it waits until all threads have finished. Only then does it add the results together. In Part&nbsp;D, the thread pool returns each result through a <code>Future</code>, and the main thread reads it with <code>get()</code>, which also waits.</li>
+<li><b>Safe error reporting.</b> If a thread fails, it stores the error in an <code>AtomicReference</code>, which is safe to use from many threads.</li>
+</ul>
+<p>Because of this design, the program needs no locks during the work, and the threads never wait for each other. The checking step (Section&nbsp;5.4) confirms it: all 240 runs gave exactly the correct totals.</p>
+
+<h3>5.6 Experimental setup</h3>
 <p>All experiments ran on the same laptop, in one session, after restarting it, with all other programs closed. This is important, because the same program gives different times on a different processor or on a busy computer.</p>
 <table class="data">
 <caption>Table 3. Experimental setup.</caption>
@@ -120,7 +130,7 @@ Advanced Cloud Computing and Distributed Systems, Dr. Mohammed Abdullatif Radi<b
 <tr><td>Conditions</td><td>Laptop restarted before the tests; no other programs open; 10 runs per test; 240 runs in total, on 11 December 2026</td></tr>
 </table>
 
-<h3>5.6 Metrics</h3>
+<h3>5.7 Metrics</h3>
 <p>For each test we calculate:</p>
 <ul class="tight">
 <li>the <b>average execution time</b> of the 10 runs;</li>
@@ -258,7 +268,7 @@ Advanced Cloud Computing and Distributed Systems, Dr. Mohammed Abdullatif Radi<b
 
 <div class="appendix">
 <h2>Appendix A. How to run the program</h2>
-<p>The submission has the source code (<code>src/</code>), the <code>README.md</code> file, the tool that prepares the data (<code>tools/split_dataset.py</code>) and the results (<code>results/run_20261211_171435/</code>). You need Java (JDK 17 or newer). Nothing else is needed.</p>
+<p>The source code is on GitHub: <a href="https://github.com/basmalah-Tarq/Tatreez">https://github.com/basmalah-Tarq/Tatreez</a>. The submission has the source code (<code>src/</code>), the <code>README.md</code> file, the tool that prepares the data (<code>tools/split_dataset.py</code>) and the results (<code>results/run_20261211_171435/</code>). You need Java (JDK 17 or newer). Nothing else is needed.</p>
 <ol class="tight">
 <li>Put the 10 text files in the <code>data</code> folder. To make our dataset again from <code>HDFS_v1.zip</code>, run <code>python tools/split_dataset.py download/HDFS_v1.zip data</code>.</li>
 <li>Double-click <code>Tatreez.bat</code>. The first time, it builds the program (<code>build.bat</code>).</li>

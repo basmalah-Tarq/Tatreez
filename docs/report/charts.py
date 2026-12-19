@@ -46,6 +46,7 @@ base = {"COUNT": seqC, "SHA256": seqH}
 def save(fig, name):
     fig.tight_layout()
     fig.savefig(out / name, format="svg")
+    fig.savefig(out / name.replace(".svg", ".png"), format="png", dpi=220)
     plt.close(fig)
 
 
