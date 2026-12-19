@@ -1,0 +1,22 @@
+TATREEZ - experiment record
+
+MACHINE
+  CPU                  Intel(R) Core(TM) i5-10210U CPU @ 1.60GHz
+  Logical processors   8
+  RAM                  7.8 GB
+  Operating system     Windows 10 10.0 (amd64)
+  Java                 JetBrains s.r.o. 21.0.8
+  JVM max heap         1024 MB
+
+DATASET
+  Folder               C:\Users\hp\Desktop\Tatreez\data
+  Files                10
+  Total size           880.0 MB
+  Lines                6,569,842
+  Words                81,011,719
+  Characters           909,622,428
+  Part D block size    8 MB
+
+BEST THREAD COUNT (Part D)
+  Count lines/words/chars    12 threads, 0.792 s, speedup 2.60x
+  SHA-256 hashing            16 threads, 1.286 s, speedup 2.73x

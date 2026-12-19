@@ -1,0 +1,20 @@
+# Build output
+out/
+
+# Dataset: 880 MB, too large for GitHub. Rebuild it with tools/split_dataset.py (see README).
+data/*.log
+download/
+
+# Generated files
+docs/report/report_print.html
+*.class
+
+# Personal study notes (Arabic), not part of the submission
+شرح-*.pdf
+الشرح-*.pdf
+docs/report/full_explainer.html
+docs/report/shar7_report.html
+docs/report/*_academic.*
+docs/content.html
+docs/explain.html
+docs/build.js

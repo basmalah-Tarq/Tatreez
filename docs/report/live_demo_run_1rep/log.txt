@@ -1,0 +1,52 @@
+Dataset folder: C:\Users\hp\Desktop\Tatreez\data
+Warm-up pass over 10 files (not timed)...
+Dataset: 6,569,842 lines, 81,011,719 words, 909,622,428 characters, 880.0 MB
+Part A | Count lines/words/chars | Sequential (no threads)
+   mean 2.240 s   std 0.000 s   speedup 1.00x   result verified
+Part B | Count lines/words/chars | One thread per file
+   mean 0.818 s   std 0.000 s   speedup 2.74x   result verified
+Part C | SHA-256 hashing | Sequential (no threads)
+   mean 3.735 s   std 0.000 s   speedup 1.00x   result verified
+Part C | SHA-256 hashing | One thread per file
+   mean 1.409 s   std 0.000 s   speedup 2.65x   result verified
+Part D | Count lines/words/chars | Fixed thread pool x1
+   mean 2.105 s   std 0.000 s   speedup 1.06x   result verified
+Part D | Count lines/words/chars | Fixed thread pool x2
+   mean 1.419 s   std 0.000 s   speedup 1.58x   result verified
+Part D | Count lines/words/chars | Fixed thread pool x3
+   mean 1.230 s   std 0.000 s   speedup 1.82x   result verified
+Part D | Count lines/words/chars | Fixed thread pool x4
+   mean 1.097 s   std 0.000 s   speedup 2.04x   result verified
+Part D | Count lines/words/chars | Fixed thread pool x6
+   mean 0.983 s   std 0.000 s   speedup 2.28x   result verified
+Part D | Count lines/words/chars | Fixed thread pool x8
+   mean 0.907 s   std 0.000 s   speedup 2.47x   result verified
+Part D | Count lines/words/chars | Fixed thread pool x12
+   mean 0.910 s   std 0.000 s   speedup 2.46x   result verified
+Part D | Count lines/words/chars | Fixed thread pool x16
+   mean 0.889 s   std 0.000 s   speedup 2.52x   result verified
+Part D | Count lines/words/chars | Fixed thread pool x32
+   mean 0.947 s   std 0.000 s   speedup 2.37x   result verified
+Part D | Count lines/words/chars | Fixed thread pool x64
+   mean 0.871 s   std 0.000 s   speedup 2.57x   result verified
+Part D | SHA-256 hashing | Fixed thread pool x1
+   mean 3.797 s   std 0.000 s   speedup 0.98x   result verified
+Part D | SHA-256 hashing | Fixed thread pool x2
+   mean 2.319 s   std 0.000 s   speedup 1.61x   result verified
+Part D | SHA-256 hashing | Fixed thread pool x3
+   mean 1.831 s   std 0.000 s   speedup 2.04x   result verified
+Part D | SHA-256 hashing | Fixed thread pool x4
+   mean 1.612 s   std 0.000 s   speedup 2.32x   result verified
+Part D | SHA-256 hashing | Fixed thread pool x6
+   mean 1.315 s   std 0.000 s   speedup 2.84x   result verified
+Part D | SHA-256 hashing | Fixed thread pool x8
+   mean 1.274 s   std 0.000 s   speedup 2.93x   result verified
+Part D | SHA-256 hashing | Fixed thread pool x12
+   mean 1.253 s   std 0.000 s   speedup 2.98x   result verified
+Part D | SHA-256 hashing | Fixed thread pool x16
+   mean 1.273 s   std 0.000 s   speedup 2.93x   result verified
+Part D | SHA-256 hashing | Fixed thread pool x32
+   mean 1.288 s   std 0.000 s   speedup 2.90x   result verified
+Part D | SHA-256 hashing | Fixed thread pool x64
+   mean 1.518 s   std 0.000 s   speedup 2.46x   result verified
+Finished.

@@ -1,0 +1,280 @@
+<header class="title">
+<h1>Performance Evaluation of Multithreaded File Processing for Large-Scale Data Analysis</h1>
+<p class="author">Basmalah Tareq Qaseem &nbsp;·&nbsp; Student ID 2620260861</p>
+<p class="affil">M.Sc. Cyber-Physical Systems, Al-Aqsa University, Gaza<br>
+Advanced Cloud Computing and Distributed Systems, Dr. Mohammed Abdullatif Radi<br>Assignment 2.1, December 2026</p>
+</header>
+
+<div class="abstract">
+<p><b>Abstract</b>: Cloud services create very large log files, and companies need to analyse them quickly. In this study, we test how much multithreading reduces the time needed to process these files on one normal laptop, and when it stops helping. We wrote a Java program called <i>Tatreez</i> and used it on 880&nbsp;MB of real Hadoop (HDFS) log data, split into 10 files. We tested two kinds of work: counting lines, words and characters (I/O-bound), and SHA-256 hashing (CPU-bound). We ran each one with no threads, with one thread per file, and with a group (pool) of 1 to 64 threads. We repeated every test 10 times, so there were 240 timed runs, and we checked every result. With one thread per file, counting became 2.55 times faster (from 2.06&nbsp;s to 0.81&nbsp;s), and hashing became 2.80 times faster (from 3.51&nbsp;s to 1.25&nbsp;s). This is much less than 10 times, even though we used 10 threads. When we increased the number of threads, the speed improved up to 8 threads, which is the number of logical processors in the laptop. After 8 threads, there was no real improvement. With 64 threads, counting was 2–3% slower. When we repeated the same test, the time was never exactly the same. The difference between runs was up to 14%, and one single run even gave the opposite answer to one of our questions. We conclude that 8 threads is the best choice for this laptop, and that time measurements must always be repeated and averaged.</p>
+<p class="kw"><b>Keywords</b>: multithreading, speedup, scalability, I/O-bound, CPU-bound, SHA-256, thread pool, log processing, performance evaluation</p>
+</div>
+
+<h2>1. Introduction</h2>
+<p>Cloud and distributed systems produce a lot of log data. Every server and every service writes a record of what it does. Engineers read these logs to find errors and to check performance. When the logs are processed faster, problems are found sooner [6], [7].</p>
+<p>One simple way to process files faster on one computer is to use several threads. A thread is like a worker inside the program. With several threads, several files, or several parts of one file, can be processed at the same time.</p>
+<p>Modern processors have several cores, and each core can often run two threads. So it is easy to think that <i>n</i> threads make a program <i>n</i> times faster. But this is rarely true. Some parts of the program cannot run in parallel. The threads also share the same memory, and creating and managing threads takes time [1], [4]. How much these things matter depends on the type of work and on the computer, so we have to measure it.</p>
+<p>In this report, we measure these effects in a realistic case. A software engineer must analyse large log files from cloud services. The engineer wants to know if multithreading helps, how much it helps, and how many threads to use. The report follows the structure of a research paper: problem statement, objectives, research questions and hypotheses, method, results, and discussion.</p>
+
+<h2>2. Problem Statement</h2>
+<p>A company keeps large log files from its cloud services and needs to process them as fast as possible. If the files are processed one after another with one thread, only one core of the processor works, and the other cores do nothing. Using many threads may reduce the time, but we do not know:</p>
+<ul class="tight">
+<li>how much faster the processing becomes;</li>
+<li>whether the type of work matters: work that mostly reads data (I/O-bound) or work that mostly calculates (CPU-bound);</li>
+<li>how many threads give the best performance, and when extra threads stop helping or make things worse.</li>
+</ul>
+<p>If we choose the number of threads by guessing, we may use too few threads and waste the hardware, or use too many threads and waste memory for no benefit.</p>
+
+<h2>3. Objectives, Research Questions and Hypotheses</h2>
+<p><b>Main objective.</b> To investigate the impact of multithreading on the performance and scalability of large-scale file processing applications.</p>
+<p><b>Sub-objectives.</b></p>
+<ol class="tight">
+<li>To establish a baseline performance measurement for large-scale file processing using sequential execution.</li>
+<li>To evaluate the performance improvement achieved through multithreaded processing compared to sequential execution.</li>
+<li>To compare the effectiveness of multithreading for I/O-bound and CPU-bound workloads, using file statistics computation and SHA-256 hash generation.</li>
+<li>To analyse the scalability of multithreaded applications by examining the relationship between thread count and execution performance.</li>
+</ol>
+<p><b>Research questions.</b></p>
+<table class="rq">
+<tr><td>RQ1</td><td>What is the execution performance of a sequential file-processing system when processing large datasets?</td></tr>
+<tr><td>RQ2</td><td>To what extent does multithreading improve file-processing performance compared to sequential execution?</td></tr>
+<tr><td>RQ3</td><td>How does the performance benefit of multithreading differ between I/O-bound and CPU-bound workloads?</td></tr>
+<tr><td>RQ4</td><td>How does increasing the number of threads affect system performance and scalability?</td></tr>
+<tr><td>RQ5</td><td>What is the optimal number of threads for achieving maximum performance on a given hardware platform?</td></tr>
+</table>
+<p><b>Hypotheses.</b> Before the experiments, we wrote four hypotheses (expectations). The results will show if each one is true or false (Section&nbsp;7.1).</p>
+<table class="rq">
+<tr><td>H1</td><td>Using threads makes the processing faster than using no threads.</td></tr>
+<tr><td>H2</td><td>The speedup is equal to the number of threads (10 threads are 10 times faster).</td></tr>
+<tr><td>H3</td><td>CPU-bound work (SHA-256) gets more benefit from threads than I/O-bound work (counting).</td></tr>
+<tr><td>H4</td><td>Using more threads than the number of logical processors gives no more improvement.</td></tr>
+</table>
+<p>Each experiment answers specific questions: Part&nbsp;A answers RQ1, Part&nbsp;B answers RQ2, Part&nbsp;C (compared with Part&nbsp;B) answers RQ3, and Part&nbsp;D answers RQ4 and RQ5.</p>
+
+<h2>4. Background</h2>
+<p><b>Speedup and efficiency.</b> <i>T</i><sub>seq</sub> is the time with no threads, and <i>T</i><sub>par</sub> is the time with <i>p</i> threads. The speedup is <i>S</i>&nbsp;=&nbsp;<i>T</i><sub>seq</sub>&nbsp;/&nbsp;<i>T</i><sub>par</sub>, and the efficiency is <i>E</i>&nbsp;=&nbsp;<i>S</i>&nbsp;/&nbsp;<i>p</i>. Speedup is a division, not a subtraction. For example, if a job takes 10 minutes and then 3 minutes, the speedup is 10&nbsp;/&nbsp;3&nbsp;=&nbsp;3.33 times, not 7.</p>
+<p><b>Amdahl's law.</b> Some part of every program cannot run in parallel. If a fraction <i>f</i> of the work can run in parallel, the best possible speedup with <i>p</i> threads is 1&nbsp;/&nbsp;((1&nbsp;−&nbsp;<i>f</i>)&nbsp;+&nbsp;<i>f</i>/<i>p</i>) [1]. This means that the part that cannot run in parallel sets a maximum speedup, no matter how many threads we add. Gustafson [2] showed that this limit is weaker when the data grows with the computer. In our study the data size is fixed, so Amdahl's law applies. Karp and Flatt [3] showed how to estimate this serial part from the measured speedup. We use this in Section&nbsp;7.</p>
+<p><b>I/O-bound and CPU-bound work.</b> I/O-bound work spends most of its time reading data from the disk or from memory, and it does very little calculation. CPU-bound work spends most of its time calculating. Threads help CPU-bound work as long as there are free cores. Threads help I/O-bound work only if the disk or memory can deliver data faster when more threads ask for it [10].</p>
+<p><b>Cores and logical processors.</b> The processor in our laptop has 4 real (physical) cores. With Hyper-Threading, each core can run 2 threads, so the operating system sees 8 logical processors. But the 2 threads on one core share that core, so the second thread adds much less than a real second core [10]. Also, laptop processors run at a lower speed when all cores are busy.</p>
+<p><b>Splitting data into blocks.</b> Big data systems such as MapReduce split large files into fixed-size blocks, so that many workers can process one file at the same time [9]. We use the same idea in Part&nbsp;D.</p>
+
+<h2>5. Methodology</h2>
+<h3>5.1 Research design</h3>
+<p>This is a quantitative experimental study: we change some things, keep everything else the same, and measure the result.</p>
+<ul class="tight">
+<li><b>What we change (independent variables):</b> the way of running (no threads, one thread per file, or a thread pool), the number of threads (1 to 64), and the type of work (counting or SHA-256).</li>
+<li><b>What we measure (dependent variable):</b> the execution time. From it, we calculate the speedup and the efficiency.</li>
+<li><b>What we keep the same (controlled variables):</b> the computer, the data, the program, the Java version and the running conditions. They were the same for all 240 runs.</li>
+</ul>
+
+<h3>5.2 Dataset</h3>
+<p>We used real log data, not random text. The data comes from the HDFS_v1 dataset in the Loghub collection [6]. It contains logs from a Hadoop Distributed File System that ran on more than 200 servers in the Amazon EC2 cloud. It was first published by Xu et al. [7]. The original file (1.58&nbsp;GB) was cut into 10 files of about 92&nbsp;MB each, so each file is between 50 and 100&nbsp;MB, as the assignment requires. Every file ends at the end of a line. All experiments used the same 10 files.</p>
+<table class="data">
+<caption>Table 1. The dataset (the same for every experiment).</caption>
+<tr><th>Property</th><th>Value</th></tr>
+<tr><td>Source</td><td>Loghub HDFS_v1 (Zenodo 8196385, CC BY 4.0)</td></tr>
+<tr><td>Files</td><td>10 (hdfs_01.log … hdfs_10.log), 92.3 MB each</td></tr>
+<tr><td>Total size</td><td>922,762,112 bytes (880 MiB)</td></tr>
+<tr><td>Lines</td><td>6,569,842</td></tr>
+<tr><td>Words</td><td>81,011,719</td></tr>
+<tr><td>Characters</td><td>909,622,428</td></tr>
+</table>
+
+<h3>5.3 The program</h3>
+<p>We wrote the program in Java&nbsp;21 without any external libraries (about 1,500 lines). The code that measures time is separate from the user interface, so the same code runs from the window or from the command line. The program does two kinds of work:</p>
+<ul class="tight">
+<li><b>Counting (I/O-bound).</b> The program reads each file in pieces of 1&nbsp;MB and counts lines, words and characters. A word is a group of characters between spaces. This work is very light: only one or two checks for each byte. So the speed depends mostly on how fast the data arrives.</li>
+<li><b>SHA-256 (CPU-bound).</b> The program sends the same data to Java's built-in SHA-256 function (<code>MessageDigest</code>) [5]. SHA-256 does a lot of calculation for every byte, so the speed depends mostly on the processor.</li>
+</ul>
+<p>We ran the four experiments that the assignment asks for:</p>
+<table class="data">
+<caption>Table 2. The four experiments.</caption>
+<tr><th>Part</th><th>How it runs</th><th>Work units</th><th>Work</th><th>Answers</th></tr>
+<tr><td>A</td><td>No threads: one file after another</td><td>10 files</td><td>Counting</td><td>RQ1</td></tr>
+<tr><td>B</td><td>One thread per file (10 threads). The main thread waits for all threads (<code>join</code>) and adds the totals.</td><td>10 files</td><td>Counting</td><td>RQ2</td></tr>
+<tr><td>C</td><td>No threads, then one thread per file</td><td>10 files</td><td>SHA-256</td><td>RQ3</td></tr>
+<tr><td>D</td><td>A thread pool with <i>N</i> threads, <i>N</i> = 1, 2, 3, 4, 6, 8, 12, 16, 32, 64</td><td>120 blocks of 8 MB</td><td>Both</td><td>RQ4, RQ5</td></tr>
+</table>
+<p>In Part&nbsp;D, we cut each file into blocks of 8&nbsp;MB (12 blocks per file, 120 in total). Then a pool of <i>N</i> threads (<code>Executors.newFixedThreadPool</code>) processes these blocks. Why? We have only 10 files. If each file were one job, at most 10 threads would have work, and a test with 16 or 64 threads would have no meaning. With 120 blocks, all threads have work, even with 64 threads. If a word crosses the border between two blocks, only the first block counts it, so the totals stay correct.</p>
+<p>The assignment asks for 1, 2, 4, 8 and 16 threads. We added 3, 6 and 12 to find the best number more exactly, and 32 and 64 to see what happens with far too many threads.</p>
+
+<h3>5.4 How we measured</h3>
+<ol class="tight">
+<li><b>Warm-up.</b> Before measuring, the program reads all 10 files once without measuring the time. After this, the files are in the memory (the operating-system file cache), and Java has prepared its code [11]. Without this step, the first experiment would be slower than the others for an unfair reason.</li>
+<li><b>Timing.</b> We measure the time with <code>System.nanoTime()</code>: Execution time = End time − Start time. The time includes creating, starting and joining the threads, because this is part of the cost of using threads.</li>
+<li><b>Repetition.</b> We ran every test <b>10 times</b>. Before each run, the program cleans the memory (garbage collection) and waits 150&nbsp;ms, so one run does not affect the next one. The result we report is the <b>average of the 10 runs</b>. We also report the standard deviation, the minimum, the maximum, the median and the 95% confidence interval.</li>
+<li><b>Checking.</b> After every run, the program checks that the number of lines, words, characters and bytes is correct. All 240 runs were correct. So the speedup does not come from skipped or lost work.</li>
+<li><b>Order.</b> The parts ran in the order A, B, C, D. The 10 runs of each test ran one after another.</li>
+</ol>
+
+<h3>5.5 Experimental setup</h3>
+<p>All experiments ran on the same laptop, in one session, after restarting it, with all other programs closed. This is important, because the same program gives different times on a different processor or on a busy computer.</p>
+<table class="data">
+<caption>Table 3. Experimental setup.</caption>
+<tr><th>Part</th><th>Value</th></tr>
+<tr><td>Processor</td><td>Intel Core i5-10210U, 4 cores / 8 logical processors (Hyper-Threading), 1.6 GHz base, up to 4.2 GHz</td></tr>
+<tr><td>Memory</td><td>8 GB (7.8 GB usable)</td></tr>
+<tr><td>Storage</td><td>WD PC SN530 NVMe SSD, 256 GB (data and program on this disk)</td></tr>
+<tr><td>Operating system</td><td>Windows 10 Pro, version 22H2 (build 19045), 64-bit</td></tr>
+<tr><td>Java</td><td>JetBrains Runtime 21.0.8 (OpenJDK 21), maximum memory 1 GB</td></tr>
+<tr><td>Conditions</td><td>Laptop restarted before the tests; no other programs open; 10 runs per test; 240 runs in total, on 11 December 2026</td></tr>
+</table>
+
+<h3>5.6 Metrics</h3>
+<p>For each test we calculate:</p>
+<ul class="tight">
+<li>the <b>average execution time</b> of the 10 runs;</li>
+<li>the <b>speedup</b> <i>S</i> = <i>T</i><sub>seq</sub> / <i>T</i><sub>par</sub>, using the average time with no threads for the same work (Part&nbsp;A or Part&nbsp;C);</li>
+<li>the <b>efficiency</b> <i>E</i> = <i>S</i> / <i>p</i>;</li>
+<li>the <b>coefficient of variation</b> CV = standard deviation / average. It shows how different the 10 runs are from each other.</li>
+</ul>
+<p>To decide if the difference between two tests is real or only random, we use Welch's t-test on their 10 times, with α&nbsp;=&nbsp;0.05 [11].</p>
+
+<h2>6. Results</h2>
+<h3>6.1 Part A: no threads (RQ1)</h3>
+<p>With no threads, counting the 880&nbsp;MB took <b>2.057&nbsp;s</b> on average (standard deviation 0.228&nbsp;s, from 1.866 to 2.536&nbsp;s). This is about 428&nbsp;MB per second. SHA-256 with no threads (Part&nbsp;C) took <b>3.513&nbsp;s</b> (about 250&nbsp;MB per second). We compare all other results with these two times.</p>
+
+<h3>6.2 Part B and Part C: one thread per file (RQ2, RQ3)</h3>
+<table class="data">
+<caption>Table 4. No threads compared with one thread per file (average of 10 runs).</caption>
+<tr><th>Part</th><th>Work</th><th>How it runs</th><th>Threads</th><th>Average (s)</th><th>Std (s)</th><th>Min–Max (s)</th><th>CV</th><th>Speedup</th><th>Efficiency</th></tr>
+<tr><td>A</td><td>Counting</td><td>No threads</td><td>1</td><td>2.057</td><td>0.228</td><td>1.866–2.536</td><td>11.1%</td><td>1.00×</td><td>100%</td></tr>
+<tr class="hl"><td>B</td><td>Counting</td><td>Thread per file</td><td>10</td><td>0.806</td><td>0.053</td><td>0.727–0.880</td><td>6.6%</td><td><b>2.55×</b></td><td>25.5%</td></tr>
+<tr><td>C</td><td>SHA-256</td><td>No threads</td><td>1</td><td>3.513</td><td>0.213</td><td>3.230–3.922</td><td>6.1%</td><td>1.00×</td><td>100%</td></tr>
+<tr class="hl"><td>C</td><td>SHA-256</td><td>Thread per file</td><td>10</td><td>1.254</td><td>0.032</td><td>1.199–1.310</td><td>2.5%</td><td><b>2.80×</b></td><td>28.0%</td></tr>
+</table>
+<figure>{{SVG:fig1_parts_abc}}<figcaption>Figure 1. Average execution time with no threads and with one thread per file. The small lines show the fastest and the slowest of the 10 runs.</figcaption></figure>
+<p>With one thread per file, counting took 0.806&nbsp;s instead of 2.057&nbsp;s. This is 61% less time, a <b>speedup of 2.55 times</b>. SHA-256 took 1.254&nbsp;s instead of 3.513&nbsp;s. This is 64% less time, a <b>speedup of 2.80 times</b>. So SHA-256 (CPU-bound) got more benefit, both in speedup and in saved time (2.26&nbsp;s compared with 1.25&nbsp;s). In both cases, 10 threads gave less than one third of a 10 times speedup.</p>
+
+<h3>6.3 Part D: changing the number of threads (RQ4, RQ5)</h3>
+<table class="data small">
+<caption>Table 5. Thread pool with 120 blocks of 8 MB (average of 10 runs). The speedup is compared with the time with no threads for the same work (2.057 s and 3.513 s). Bold: the fastest average.</caption>
+<tr><th rowspan="2">Threads</th><th colspan="4">Counting (I/O-bound)</th><th colspan="4">SHA-256 (CPU-bound)</th></tr>
+<tr><th>Average (s)</th><th>CV</th><th>Speedup</th><th>Efficiency</th><th>Average (s)</th><th>CV</th><th>Speedup</th><th>Efficiency</th></tr>
+<tr><td>1</td><td>2.429</td><td>13.9%</td><td>0.85×</td><td>84.7%</td><td>3.321</td><td>3.1%</td><td>1.06×</td><td>105.8%</td></tr>
+<tr><td>2</td><td>1.250</td><td>1.3%</td><td>1.65×</td><td>82.3%</td><td>2.140</td><td>1.8%</td><td>1.64×</td><td>82.1%</td></tr>
+<tr><td>3</td><td>1.035</td><td>5.2%</td><td>1.99×</td><td>66.3%</td><td>1.726</td><td>2.9%</td><td>2.04×</td><td>67.8%</td></tr>
+<tr><td>4</td><td>0.963</td><td>14.1%</td><td>2.14×</td><td>53.4%</td><td>1.514</td><td>1.6%</td><td>2.32×</td><td>58.0%</td></tr>
+<tr><td>6</td><td>0.844</td><td>3.8%</td><td>2.44×</td><td>40.6%</td><td>1.388</td><td>4.8%</td><td>2.53×</td><td>42.2%</td></tr>
+<tr class="hl"><td>8</td><td>0.799</td><td>2.4%</td><td>2.57×</td><td>32.2%</td><td>1.320</td><td>3.6%</td><td>2.66×</td><td>33.3%</td></tr>
+<tr><td>12</td><td><b>0.792</b></td><td>1.5%</td><td><b>2.60×</b></td><td>21.6%</td><td>1.303</td><td>1.4%</td><td>2.70×</td><td>22.5%</td></tr>
+<tr><td>16</td><td>0.797</td><td>1.6%</td><td>2.58×</td><td>16.1%</td><td><b>1.286</b></td><td>1.9%</td><td><b>2.73×</b></td><td>17.1%</td></tr>
+<tr><td>32</td><td>0.812</td><td>2.2%</td><td>2.53×</td><td>7.9%</td><td>1.301</td><td>1.8%</td><td>2.70×</td><td>8.4%</td></tr>
+<tr><td>64</td><td>0.816</td><td>1.2%</td><td>2.52×</td><td>3.9%</td><td>1.298</td><td>1.4%</td><td>2.71×</td><td>4.2%</td></tr>
+</table>
+<figure>{{SVG:fig2_d_time}}<figcaption>Figure 2. Execution time for each number of threads (average ± one standard deviation of 10 runs). The dashed line is at 8, the number of logical processors.</figcaption></figure>
+<figure>{{SVG:fig3_d_speedup}}<figcaption>Figure 3. Speedup for each number of threads, compared with the ideal speedup.</figcaption></figure>
+<p>Both kinds of work show the same pattern (Figures 2 and 3):</p>
+<ul class="tight">
+<li><b>From 1 to 4 threads</b>, the time goes down quickly.</li>
+<li><b>From 4 to 8 threads</b>, the time goes down more slowly, but the improvement is still real (t-test: counting t&nbsp;=&nbsp;3.8, SHA-256 t&nbsp;=&nbsp;11.7).</li>
+<li><b>After 8 threads</b>, the time almost does not change. None of the differences is real. For counting, 8 compared with 12 threads gave t&nbsp;=&nbsp;0.9, and 8 compared with 16 gave t&nbsp;=&nbsp;0.2. For SHA-256, 8 compared with 16 gave t&nbsp;=&nbsp;2.05, which is below the limit of 2.15. So the fastest averages (12 threads for counting and 16 for SHA-256) are only 1–3% faster than 8 threads, and this is within the normal difference between runs.</li>
+<li><b>With far too many threads</b>, counting with 64 threads was 2–3% slower than with 12 or 16 threads, and this difference is real (t&nbsp;=&nbsp;−5.0 and −3.9). For SHA-256, 64 threads was not really different from 16.</li>
+</ul>
+<figure>{{SVG:fig4_d_efficiency}}<figcaption>Figure 4. Efficiency (speedup divided by the number of threads). Each new thread adds less than the one before it.</figcaption></figure>
+<p>The efficiency goes down all the time (Figure 4): about 82% with 2 threads, 53–58% with 4, about 33% with 8, and 4% with 64. Note that a pool with 1 thread working on 8&nbsp;MB blocks is not exactly the same as Part&nbsp;A. For counting it was 15% slower (2.429&nbsp;s compared with 2.057&nbsp;s), and its 10 runs were very different from each other (CV 13.9%, see Section&nbsp;6.4). For SHA-256 it was 6% faster.</p>
+
+<h3>6.4 When we repeat a test, do we get the same time?</h3>
+<p>No. In all 24 tests, the 10 runs of the same test, on the same laptop, with the same data, gave 10 different times. Figure&nbsp;5 shows every single run. The CV was between 1.2% and 14.1%. Appendix&nbsp;C lists all 240 times.</p>
+<figure>{{SVG:fig5_variation}}<figcaption>Figure 5. Each dot is one of the 10 runs of a test. The black line is the average.</figcaption></figure>
+<p>We noticed three things:</p>
+<ul class="tight">
+<li><b>Runs with one thread changed more than runs with many threads.</b> Counting with one thread had CV 11.1% (Part&nbsp;A) and 13.9% (pool with 1 thread). With 8 or more threads, the CV was only 1–2%. One thread uses only one core, so any background program on that core, or any change in its speed, changes the whole result. With many threads, these small problems are spread out and average away.</li>
+<li><b>Some single runs were much slower (outliers).</b> Counting with 4 threads gave eight runs of 0.88–0.91&nbsp;s and two runs of 1.26&nbsp;s and 1.17&nbsp;s. These two runs raised the average from 0.90&nbsp;s to 0.96&nbsp;s. The most likely reason is Windows background services, or Windows putting two threads on the same core.</li>
+<li><b>The first runs were sometimes slower.</b> In two tests, the first half of the runs was slower than the second half: Part&nbsp;A (first five runs 2.19&nbsp;s, last five 1.92&nbsp;s) and the pool with 1 thread for counting (2.73&nbsp;s compared with 2.12&nbsp;s). The program and the data did not change between the runs, so the reason is a change in the laptop's state, such as processor speed or background activity.</li>
+</ul>
+<p><b>What one single run would show.</b> To show why the average is important, we ran the program again with only <b>one</b> run per test, on the same laptop, but without restarting it first (Figure&nbsp;8 in Appendix&nbsp;B). This single run gave a speedup of 2.74 times for counting and 2.65 times for SHA-256. This is the opposite of the 10-run averages (2.55 and 2.80 times). So one single run would give the wrong answer to RQ3. The same single run also showed 64 threads as the best number for counting. But the 10-run averages show that 64 threads is really slower than 12 or 16. All our conclusions use only the 10-run averages from the restarted laptop with no other programs open. If we use the median instead of the average, the conclusions stay the same (median speedups: 2.45 times for counting and 2.81 times for SHA-256).</p>
+
+<h2>7. Discussion</h2>
+<h3>7.1 Hypotheses</h3>
+<table class="data">
+<caption>Table 6. Results of the hypotheses.</caption>
+<tr><th>Hypothesis</th><th>Result</th><th>Evidence</th></tr>
+<tr><td>H1: threads make processing faster</td><td class="ok">True</td><td>61% less time for counting, 64% less for SHA-256 (Table 4)</td></tr>
+<tr><td>H2: speedup equals the number of threads</td><td class="no">False</td><td>10 threads gave only 2.55 and 2.80 times; efficiency 26–28%</td></tr>
+<tr><td>H3: CPU-bound work gets more benefit</td><td class="ok">True (small difference)</td><td>2.80 compared with 2.55 times (one thread per file); 2.66 compared with 2.57 times (8 threads)</td></tr>
+<tr><td>H4: no improvement after the logical processors</td><td class="ok">True</td><td>No real change after 8 threads; 64 threads a little slower for counting</td></tr>
+</table>
+
+<h3>7.2 Answers to the research questions</h3>
+<p><b>RQ1: performance with no threads.</b> One thread processes the 880&nbsp;MB in about 2.06&nbsp;s for counting (about 428&nbsp;MB/s) and 3.51&nbsp;s for SHA-256 (about 250&nbsp;MB/s). In both cases only one of the eight logical processors works.</p>
+<p><b>RQ2: how much threads help.</b></p>
+<ul class="tight">
+<li><i>Did the execution time improve?</i> Yes, clearly.</li>
+<li><i>By how much?</i> From 2.06&nbsp;s to 0.81&nbsp;s, a speedup of 2.55 times.</li>
+<li><i>Is the improvement equal to the number of threads?</i> No. 10 threads gave 2.55 times, not 10 times. The efficiency is only 25.5%.</li>
+<li><i>Why not?</i> There are four reasons:
+<ol class="tight">
+<li>The laptop has only 4 real cores. Only 4 threads can really run at the same moment, and the 8 logical processors share these 4 cores. So 10 threads cannot all run at the same time.</li>
+<li>Counting depends on how fast the data arrives. All threads read from the same memory. More threads ask for data faster, but the memory speed stays the same.</li>
+<li>When all cores are busy, a laptop processor runs at a lower speed than when only one core works.</li>
+<li>Creating, starting and joining the threads, and adding their results together, cannot run in parallel.</li>
+</ol></li>
+</ul>
+<p>With the Karp–Flatt method [3], the part of the counting work that does not run in parallel is about 0.29 with 4 threads (2.14 times) and about 0.30 with 8 threads (2.57 times). By Amdahl's law, this means the speedup can never be more than about 3.3–3.4 times, however many threads we use. This part includes everything that does not get faster on this laptop, such as the shared memory and the shared cores, not only the serial code.</p>
+<p><b>RQ3: I/O-bound compared with CPU-bound work.</b></p>
+<ul class="tight">
+<li><i>Was the speedup similar to the I/O-bound work?</i> Close, but higher: 2.80 times for SHA-256 and 2.55 times for counting.</li>
+<li><i>Did multithreading give a greater benefit?</i> Yes, for the CPU-bound work. It saved 2.26&nbsp;s compared with 1.25&nbsp;s. The same thing happened in Part&nbsp;D: 2.66 compared with 2.57 times with 8 threads, and 2.73 compared with 2.60 times at the best number of threads.</li>
+<li><i>Why do CPU-bound and I/O-bound work behave differently?</i> SHA-256 does a lot of calculation for every byte. So each thread is busy calculating, not waiting for data, and each new core adds almost its full power until there are no free cores left. Counting does very little work for every byte, so the threads quickly reach the speed limit of the shared memory.</li>
+<li><i>Which work had the highest speedup?</i> SHA-256 with one thread per file (2.80 times).</li>
+</ul>
+<p>The difference between the two kinds of work is smaller than expected, for two reasons. First, because of the warm-up, the files were already in memory, so counting read from memory and not from the SSD. So our "I/O-bound" work is really memory-bound. If the files were read from the disk, the difference would probably be bigger. Second, SHA-256 does not benefit much from Hyper-Threading. SHA-256 keeps a core fully busy, so a second thread on the same core has almost nothing to use. This is why SHA-256 improves a lot from 1 to 4 threads (2.32 times) and only a little from 4 to 8 threads (2.66 times).</p>
+<p><b>RQ4: what happens when we add more threads.</b> More threads do <b>not</b> always help. The scalability on this laptop has three stages:</p>
+<ul class="tight">
+<li><b>1 to 4 threads: good scaling.</b> Each new thread uses a new real core. The efficiency stays above 50%.</li>
+<li><b>4 to 8 threads: weak scaling.</b> The new threads share the cores (Hyper-Threading). There is still a real improvement, but it is small.</li>
+<li><b>More than 8 threads: no scaling.</b> All logical processors are already busy, so the extra threads just wait for their turn. The time stays flat, and with 64 threads counting becomes a little slower, because managing more threads takes more work.</li>
+</ul>
+<p>After this point, extra threads use memory (each Java thread needs its own stack) and work for the operating system, but they give nothing back.</p>
+<p><b>RQ5: the best number of threads.</b> On this laptop, the best choice is <b>8 threads, the same as the number of logical processors</b>, for both kinds of work. 12 and 16 threads had the lowest averages, but they were not really faster than 8. So 8 threads give the full benefit with the smallest number of threads. A program that runs on different computers can get this number with <code>Runtime.getRuntime().availableProcessors()</code> instead of using a fixed number. This answer is for this laptop only: a computer with more cores, or with a slower disk, would have a different best number. The program can measure it again on any computer.</p>
+
+<h3>7.3 Limitations</h3>
+<ul class="tight">
+<li><b>One computer.</b> All results come from one laptop. The times, and the best number of threads, will be different on other computers. But the same method and program can be used again without changes.</li>
+<li><b>Files in memory.</b> We measured with the files already in memory, so that every test had the same conditions. We did not measure reading from the disk.</li>
+<li><b>Background programs.</b> Windows runs background services that cannot all be stopped. We reduced their effect by restarting the laptop, closing all programs, repeating every test 10 times and using a t-test, but some slow runs still happened (Section&nbsp;6.4).</li>
+<li><b>Order of the runs.</b> The 10 runs of each test ran one after another. If the laptop changed over time, for example if it got hotter, this could affect some tests more than others. Running the tests in a random mixed order would solve this.</li>
+<li><b>SHA-256 in Part D.</b> In Part&nbsp;D, SHA-256 is calculated for every 8&nbsp;MB block, not for the whole file. The amount of work is the same, but the hash values are different from the hash of the whole file.</li>
+</ul>
+
+<h2>8. Conclusion</h2>
+<p>We measured how multithreading affects the processing of 880&nbsp;MB of real cloud log data on a laptop with 4 cores and 8 logical processors, using 240 checked and repeated runs. Multithreading reduced the time a lot: with one thread per file, counting was 2.55 times faster and SHA-256 was 2.80 times faster. But the speedup is much smaller than the number of threads. It grows well up to the 4 real cores, grows a little up to the 8 logical processors, and then stops. CPU-bound work gets a little more benefit than I/O-bound work, because I/O-bound threads all wait for the same memory. On this laptop, the best number of threads is 8; more threads only use resources. The experiments also showed that one single measurement can be wrong: repeated runs were up to 14% different, and one single run gave the opposite answer to one of our questions. So time measurements should always be repeated, and the average should be reported together with the spread. In the future, this study could be repeated with files read from the disk, on computers with more cores, and with the tests run in a random order.</p>
+
+<h2>References</h2>
+<ol class="refs">
+<li>G. M. Amdahl, "Validity of the single processor approach to achieving large scale computing capabilities," in <i>Proc. AFIPS Spring Joint Computer Conference</i>, 1967, pp. 483–485.</li>
+<li>J. L. Gustafson, "Reevaluating Amdahl's law," <i>Communications of the ACM</i>, vol. 31, no. 5, pp. 532–533, 1988.</li>
+<li>A. H. Karp and H. P. Flatt, "Measuring parallel processor performance," <i>Communications of the ACM</i>, vol. 33, no. 5, pp. 539–543, 1990.</li>
+<li>B. Goetz, T. Peierls, J. Bloch, J. Bowbeer, D. Holmes, and D. Lea, <i>Java Concurrency in Practice</i>. Addison-Wesley, 2006.</li>
+<li>National Institute of Standards and Technology, <i>Secure Hash Standard (SHS)</i>, FIPS PUB 180-4, 2015.</li>
+<li>J. Zhu, S. He, P. He, J. Liu, and M. R. Lyu, "Loghub: A large collection of system log datasets for AI-driven log analytics," in <i>Proc. IEEE ISSRE</i>, 2023.</li>
+<li>W. Xu, L. Huang, A. Fox, D. Patterson, and M. I. Jordan, "Detecting large-scale system problems by mining console logs," in <i>Proc. ACM SOSP</i>, 2009, pp. 117–132.</li>
+<li>M. van Steen and A. S. Tanenbaum, <i>Distributed Systems</i>, 4th ed. distributed-systems.net, 2023.</li>
+<li>J. Dean and S. Ghemawat, "MapReduce: Simplified data processing on large clusters," in <i>Proc. USENIX OSDI</i>, 2004, pp. 137–150.</li>
+<li>J. L. Hennessy and D. A. Patterson, <i>Computer Architecture: A Quantitative Approach</i>, 6th ed. Morgan Kaufmann, 2017.</li>
+<li>A. Georges, D. Buytaert, and L. Eeckhout, "Statistically rigorous Java performance evaluation," in <i>Proc. ACM OOPSLA</i>, 2007, pp. 57–76.</li>
+</ol>
+
+<div class="appendix">
+<h2>Appendix A. How to run the program</h2>
+<p>The submission has the source code (<code>src/</code>), the <code>README.md</code> file, the tool that prepares the data (<code>tools/split_dataset.py</code>) and the results (<code>results/run_20261211_171435/</code>). You need Java (JDK 17 or newer). Nothing else is needed.</p>
+<ol class="tight">
+<li>Put the 10 text files in the <code>data</code> folder. To make our dataset again from <code>HDFS_v1.zip</code>, run <code>python tools/split_dataset.py download/HDFS_v1.zip data</code>.</li>
+<li>Double-click <code>Tatreez.bat</code>. The first time, it builds the program (<code>build.bat</code>).</li>
+<li>Choose the number of runs (default 10) and the thread counts for Part&nbsp;D, close other programs, and press <b>Run all parts</b>.</li>
+<li>When it finishes, the results are saved in a new folder inside <code>results/</code>: <code>summary.csv</code>, <code>raw_runs.csv</code> (every single run), <code>experiment_info.txt</code> (computer and data), <code>log.txt</code> and the charts.</li>
+</ol>
+<p>Without a window: <code>java -cp out tatreez.App --cli --data data --reps 10 --threads 1,2,3,4,6,8,12,16,32,64 --parts ABCD</code></p>
+
+<h2>Appendix B. Screenshots of the program</h2>
+<figure class="shot">{{IMG:live_Log}}<figcaption>Figure 6. The program while running: the Log view shows each test, its average, standard deviation and speedup, and if the result was correct.</figcaption></figure>
+<figure class="shot">{{IMG:shot_Dashboard}}<figcaption>Figure 7. Dashboard of the final experiment (10 runs per test).</figcaption></figure>
+<figure class="shot">{{IMG:live_Dashboard}}<figcaption>Figure 8. The same program with only one run per test (not used for the conclusions). Compare with Figure 7: the speedups are different, and counting looks faster than SHA-256.</figcaption></figure>
+<figure class="shot">{{IMG:shot_Results}}<figcaption>Figure 9. Results view: average, standard deviation, minimum, maximum, speedup, efficiency and check for each test.</figcaption></figure>
+<figure class="shot">{{IMG:shot_Charts}}<figcaption>Figure 10. Charts view of the final experiment.</figcaption></figure>
+<figure class="shot">{{IMG:shot_Method}}<figcaption>Figure 11. Method &amp; System view: the computer and how the comparison is kept fair.</figcaption></figure>
+
+<h2>Appendix C. All 240 measured times</h2>
+{{RAW}}
+</div>
