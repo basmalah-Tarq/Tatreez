@@ -20,3 +20,4 @@ docs/explain.html
 docs/build.js
 ترجمة-*.pdf
 docs/report/report_ar*.html
+docs/report/build_report_ar.py
