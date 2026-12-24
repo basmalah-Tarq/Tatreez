@@ -532,7 +532,7 @@ def walk(n):
 
 walk(tree.root)
 out = ROOT / "Tatreez_Report.docx"
-doc.core_properties.title = "Performance Evaluation of Multithreaded File Processing for Large-Scale Data Analysis"
+doc.core_properties.title = "Performance Analysis of Multithreaded Log File Processing: I/O-bound and CPU-bound Work on a Four-Core Laptop"
 doc.core_properties.author = "Basmalah Tareq Qaseem"
 doc.save(out)
 print(out)

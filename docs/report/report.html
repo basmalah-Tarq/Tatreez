@@ -1,5 +1,5 @@
 <header class="title">
-<h1>Performance Evaluation of Multithreaded File Processing for Large-Scale Data Analysis</h1>
+<h1>Performance Analysis of Multithreaded Log File Processing: I/O-bound and CPU-bound Work on a Four-Core Laptop</h1>
 <p class="author">Basmalah Tareq Qaseem &nbsp;·&nbsp; Student ID 2620260861</p>
 <p class="affil">M.Sc. Cyber-Physical Systems, Al-Aqsa University, Gaza<br>
 Advanced Cloud Computing and Distributed Systems, Dr. Mohammed Abdullatif Radi<br>Assignment 2.1, December 2026</p>
@@ -8,7 +8,7 @@ Advanced Cloud Computing and Distributed Systems, Dr. Mohammed Abdullatif Radi<b
 
 <div class="abstract">
 <p><b>Abstract</b>: Cloud services create very large log files, and companies need to analyse them quickly. In this study, we test how much multithreading reduces the time needed to process these files on one normal laptop, and when it stops helping. We wrote a Java program called <i>Tatreez</i> and used it on 880&nbsp;MB of real Hadoop (HDFS) log data, split into 10 files. We tested two kinds of work: counting lines, words and characters (I/O-bound), and SHA-256 hashing (CPU-bound). We ran each one with no threads, with one thread per file, and with a group (pool) of 1 to 64 threads. We repeated every test 10 times, so there were 240 timed runs, and we checked every result. With one thread per file, counting became 2.55 times faster (from 2.06&nbsp;s to 0.81&nbsp;s), and hashing became 2.80 times faster (from 3.51&nbsp;s to 1.25&nbsp;s). This is much less than 10 times, even though we used 10 threads. When we increased the number of threads, the speed improved up to 8 threads, which is the number of logical processors in the laptop. After 8 threads, there was no real improvement. With 64 threads, counting was 2–3% slower. When we repeated the same test, the time was never exactly the same. The difference between runs was up to 14%, and one single run even gave the opposite answer to one of our questions. We conclude that 8 threads is the best choice for this laptop, and that time measurements must always be repeated and averaged.</p>
-<p class="kw"><b>Keywords</b>: multithreading, speedup, scalability, I/O-bound, CPU-bound, SHA-256, thread pool, log processing, performance evaluation</p>
+<p class="kw"><b>Keywords</b>: multithreading, speedup, thread count, I/O-bound, CPU-bound, SHA-256, thread pool, log processing</p>
 </div>
 
 <h2>1. Introduction</h2>
