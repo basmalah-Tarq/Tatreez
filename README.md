@@ -8,7 +8,7 @@ Written in Java (Swing). No external libraries.
 Assignment 2.1, Advanced Cloud Computing and Distributed Systems. Basmalah Tareq Qaseem (2620260861).
 
 Repository: https://github.com/basmalah-Tarq/Tatreez  
-Report: [Tatreez_Report.pdf](Tatreez_Report.pdf) (also as [Word](Tatreez_Report.docx)).
+Report: [Tatreez_Report.pdf](Tatreez_Report.pdf)
 
 ## Run
 

@@ -51,18 +51,18 @@ def save(fig, name):
 
 
 # Fig 1: Parts A, B, C - sequential vs one thread per file
-fig, ax = plt.subplots(figsize=(6.2, 2.9))
+fig, ax = plt.subplots(figsize=(6.2, 3.0))
 groups = [("Counting (I/O)", "A", "COUNT", "B"), ("SHA-256 (CPU)", "C", "SHA256", "C")]
 w = 0.34
 for i, (label, ps, task, pp) in enumerate(groups):
-    for j, (key, col, name) in enumerate([((ps, task, "SEQUENTIAL", 1), MUTED, "Sequential (1 thread)"),
-                                          ((pp, task, "THREAD_PER_FILE", 10), RED, "One thread per file (10)")]):
+    for j, (key, col, name) in enumerate([((ps, task, "SEQUENTIAL", 1), MUTED, "No threads"),
+                                          ((pp, task, "THREAD_PER_FILE", 10), RED, "One thread for each file (10)")]):
         s = S[key]; x = i + (j - 0.5) * w
         ax.bar(x, s["mean"], w * 0.92, color=col, label=name if i == 0 else None)
         ax.errorbar(x, s["mean"], yerr=[[s["mean"] - s["min"]], [s["max"] - s["mean"]]], color=INK, capsize=3, lw=0.9)
         ax.text(x, s["max"] + 0.08, f'{s["mean"]:.2f} s', ha="center", fontsize=9)
     sp = S[(ps, task, "SEQUENTIAL", 1)]["mean"] / S[(pp, task, "THREAD_PER_FILE", 10)]["mean"]
-    ax.text(i, -0.62, f"speedup {sp:.2f}x", ha="center", fontsize=9.5, color=RED, fontweight="bold")
+    ax.text(i, -0.95, f"speedup {sp:.2f}x", ha="center", fontsize=9.5, color=RED, fontweight="bold")
 ax.set_xticks([0, 1], [g[0] for g in groups])
 ax.set_ylabel("Execution time (s)")
 ax.set_ylim(0, 4.5)
@@ -75,9 +75,9 @@ for t, col, mk, name in [("SHA256", RED, "o", "SHA-256 (CPU-bound)"), ("COUNT", 
     ax.errorbar(range(len(N)), [s["mean"] for s in D[t]], yerr=[s["std"] for s in D[t]], color=col, marker=mk,
                 ms=4.5, lw=1.4, capsize=2.5, label=name)
 ax.axvline(N.index(8), color=GOLD, ls="--", lw=1)
-ax.text(N.index(8) + 0.1, 3.2, "8 logical\nprocessors", color="#8a6a20", fontsize=8.5)
+ax.text(N.index(8) + 0.1, 3.2, "8 logical\nprocessors", color="#8a6a20", fontsize=8)
 ax.set_xticks(range(len(N)), N)
-ax.set_xlabel("Number of worker threads (fixed pool)")
+ax.set_xlabel("Number of threads")
 ax.set_ylabel("Execution time (s)")
 ax.legend(fontsize=9)
 save(fig, "fig2_d_time.svg")
@@ -91,8 +91,8 @@ ax.axvline(N.index(8), color=GOLD, ls="--", lw=1)
 ax.axhline(4, color=LINE, lw=0)
 ax.set_xticks(range(len(N)), N)
 ax.set_ylim(0, 4.6)
-ax.set_xlabel("Number of worker threads (fixed pool)")
-ax.set_ylabel("Speedup over sequential")
+ax.set_xlabel("Number of threads")
+ax.set_ylabel("Speedup")
 ax.legend(fontsize=9, loc="upper left")
 save(fig, "fig3_d_speedup.svg")
 
@@ -102,22 +102,22 @@ for t, col, mk, name in [("SHA256", RED, "o", "SHA-256"), ("COUNT", OLIVE, "s", 
     ax.plot(range(len(N)), [100 * base[t] / s["mean"] / n for s, n in zip(D[t], N)], color=col, marker=mk, ms=4.5,
             lw=1.4, label=name)
 ax.set_xticks(range(len(N)), N)
-ax.set_xlabel("Number of worker threads (fixed pool)")
+ax.set_xlabel("Number of threads")
 ax.set_ylabel("Efficiency (%)")
 ax.legend(fontsize=9)
 save(fig, "fig4_d_efficiency.svg")
 
 # Fig 5: run-to-run variation - every one of the 10 runs
-fig, axes = plt.subplots(1, 2, figsize=(6.6, 3.1), gridspec_kw={"width_ratios": [1, 2.4]})
+fig, axes = plt.subplots(1, 2, figsize=(6.6, 3.1), gridspec_kw={"width_ratios": [1.25, 2.2]})
 ax = axes[0]
-keys = [(("A", "COUNT", "SEQUENTIAL", 1), "A\nseq"), (("B", "COUNT", "THREAD_PER_FILE", 10), "B\nper file"),
-        (("C", "SHA256", "SEQUENTIAL", 1), "C\nseq"), (("C", "SHA256", "THREAD_PER_FILE", 10), "C\nper file")]
+keys = [(("A", "COUNT", "SEQUENTIAL", 1), "A\nno threads"), (("B", "COUNT", "THREAD_PER_FILE", 10), "B\nper file"),
+        (("C", "SHA256", "SEQUENTIAL", 1), "C\nno threads"), (("C", "SHA256", "THREAD_PER_FILE", 10), "C\nper file")]
 for i, (k, _) in enumerate(keys):
     v = S[k]["runs"]
     xs = [i + (j - 4.5) * 0.045 for j in range(len(v))]
     ax.scatter(xs, v, s=11, color=RED if "PER" in k[2] else MUTED, zorder=3)
     ax.hlines(S[k]["mean"], i - 0.32, i + 0.32, color=INK, lw=1.2)
-ax.set_xticks(range(len(keys)), [k[1] for k in keys], fontsize=8.5)
+ax.set_xticks(range(len(keys)), [k[1] for k in keys], fontsize=8)
 ax.set_ylabel("Execution time of each run (s)")
 ax.set_title("Parts A, B, C", fontsize=10)
 ax = axes[1]
@@ -129,10 +129,10 @@ for t, col in [("SHA256", RED), ("COUNT", OLIVE)]:
         ax.hlines(s["mean"], i - 0.22, i + 0.22, color=INK, lw=1)
 ax.scatter([], [], s=12, color=RED, label="SHA-256")
 ax.scatter([], [], s=12, color=OLIVE, label="Counting")
-ax.set_xticks(range(len(N)), N, fontsize=8.5)
+ax.set_xticks(range(len(N)), N, fontsize=8)
 ax.set_xlabel("Threads (Part D)")
 ax.set_title("Part D", fontsize=10)
-ax.legend(fontsize=8.5)
+ax.legend(fontsize=8)
 save(fig, "fig5_variation.svg")
 
 # Statistics for the report text
